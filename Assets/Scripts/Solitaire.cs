@@ -38,7 +38,7 @@ public class Solitaire : MonoBehaviour
     public List<string> deck;
     public List<string> dealDeck;
     [SerializeField]
-    private int cardRow = 9;
+    public int cardRow = 9;
     private int deckLocation = 0;
     private int cardDealt = 0;
 

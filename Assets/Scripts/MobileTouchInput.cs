@@ -1,6 +1,7 @@
 using System.Collections;
 using System.Collections.Generic;
 using UnityEngine;
+using UnityEngine.InputSystem;
 using UnityEngine.UI;
 
 /// <summary>
@@ -61,6 +62,7 @@ public class MobileTouchInput : MonoBehaviour
     {
         solitaire = FindFirstObjectByType<Solitaire>();
         mainCamera = Camera.main;
+        PinToScreen();
         
         if (solitaire == null)
         {
@@ -73,9 +75,10 @@ public class MobileTouchInput : MonoBehaviour
     void Update()
     {
         HandleTouchInput();
+        ClampCamera();
 
 #if UNITY_ANDROID
-        if (Input.GetKeyDown(KeyCode.Escape))
+        if (Keyboard.current != null && Keyboard.current.escapeKey.wasPressedThisFrame)
         {
             HandleBackButton();
         }
@@ -84,70 +87,30 @@ public class MobileTouchInput : MonoBehaviour
 
     void HandleTouchInput()
     {
-        // Handle both touch (mobile) and mouse (editor testing)
-        if (Input.touchCount > 0)
+        // Pointer.current is the last-used mouse or touchscreen, so one path covers editor and device
+        var pointer = Pointer.current;
+        if (pointer == null) return;
+        Vector2 pos = pointer.position.ReadValue();
+
+        if (pointer.press.wasPressedThisFrame)
         {
-            Touch touch = Input.GetTouch(0);
-            HandleTouch(touch.position, touch.phase);
-        }
-        else if (Input.GetMouseButtonDown(0))
-        {
-            touchStartPos = Input.mousePosition;
-            lastTouchPos = Input.mousePosition;
+            touchStartPos = pos;
+            lastTouchPos = pos;
             isDragging = false;
         }
-        else if (Input.GetMouseButton(0))
+        else if (pointer.press.isPressed)
         {
-            Vector2 currentPos = Input.mousePosition;
-            float dragDistance = Vector2.Distance(touchStartPos, currentPos);
-            
-            if (dragDistance > dragThreshold)
+            if (Vector2.Distance(touchStartPos, pos) > dragThreshold)
             {
                 isDragging = true;
-                HandleDrag(currentPos);
+                HandleDrag(pos);
             }
-            
-            lastTouchPos = currentPos;
+            lastTouchPos = pos;
         }
-        else if (Input.GetMouseButtonUp(0))
+        else if (pointer.press.wasReleasedThisFrame)
         {
-            if (!isDragging)
-            {
-                HandleTap(Input.mousePosition);
-            }
+            if (!isDragging) HandleTap(pos);
             isDragging = false;
-        }
-    }
-
-    void HandleTouch(Vector2 position, TouchPhase phase)
-    {
-        switch (phase)
-        {
-            case TouchPhase.Began:
-                touchStartPos = position;
-                lastTouchPos = position;
-                isDragging = false;
-                break;
-                
-            case TouchPhase.Moved:
-                float dragDistance = Vector2.Distance(touchStartPos, position);
-                
-                if (dragDistance > dragThreshold)
-                {
-                    isDragging = true;
-                    HandleDrag(position);
-                }
-                
-                lastTouchPos = position;
-                break;
-                
-            case TouchPhase.Ended:
-                if (!isDragging)
-                {
-                    HandleTap(position);
-                }
-                isDragging = false;
-                break;
         }
     }
 
@@ -192,11 +155,58 @@ public class MobileTouchInput : MonoBehaviour
         newPos.x -= delta.x * cameraDragSpeed;
         newPos.y -= delta.y * cameraDragSpeed;
         
-        // Optional: Clamp camera bounds
-        // newPos.x = Mathf.Clamp(newPos.x, minX, maxX);
-        // newPos.y = Mathf.Clamp(newPos.y, minY, maxY);
-        
         mainCamera.transform.position = newPos;
+        ClampCamera();
+    }
+
+    // The pack and the Undo/Reset buttons stay at the same screen position while the camera scrolls
+    private readonly List<Transform> pinned = new List<Transform>();
+    private readonly List<Vector3> pinnedOffsets = new List<Vector3>();
+    private Transform resetButton;
+
+    void PinToScreen()
+    {
+        if (mainCamera == null) return;
+        foreach (string pinTag in new[] { "Deck", "Undo", "Reset" })
+        {
+            foreach (GameObject go in GameObject.FindGameObjectsWithTag(pinTag))
+            {
+                pinned.Add(go.transform);
+                if (pinTag == "Reset") resetButton = go.transform;
+                pinnedOffsets.Add(go.transform.position - mainCamera.transform.position);
+            }
+        }
+    }
+
+    void LateUpdate()
+    {
+        if (mainCamera == null) return;
+        for (int i = 0; i < pinned.Count; i++)
+        {
+            if (pinned[i] != null) pinned[i].position = mainCamera.transform.position + pinnedOffsets[i];
+        }
+
+        // Saved best score sits just above the buttons (the canvas is screen-space overlay, so use screen pixels)
+        if (resetButton != null && solitaire != null && solitaire.displayScore != null)
+            solitaire.displayScore.rectTransform.position = mainCamera.WorldToScreenPoint(resetButton.position + Vector3.up * 1.2f);
+    }
+
+    // Keep the view over the cards: between the top and last rows (3 units apart, 3 fit on screen) and between the left and right edges.
+    // Also called every frame so the view re-fits when rows are added or undone.
+    void ClampCamera()
+    {
+        if (mainCamera == null || solitaire == null) return;
+        float areaY = solitaire.cardArea != null ? solitaire.cardArea.position.y : 0f;
+        int lastRow = Mathf.Max(0, solitaire.dealtCards.Count - 1) / solitaire.cardRow;
+        float maxY = areaY;
+        float minY = Mathf.Min(maxY, 6f - 3f * lastRow + areaY);
+        Vector3 pos = mainCamera.transform.position;
+        pos.y = Mathf.Clamp(pos.y, minY, maxY);
+        // Grid spans x -10..8 and the deck/buttons reach 10.6; centre the view if the screen is wider than that
+        float halfW = mainCamera.orthographicSize * mainCamera.aspect;
+        float minX = -10f + halfW, maxX = 10.6f - halfW;
+        pos.x = minX > maxX ? (minX + maxX) / 2f : Mathf.Clamp(pos.x, minX, maxX);
+        mainCamera.transform.position = pos;
     }
 
     void TapDeck()
