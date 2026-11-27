@@ -64,7 +64,7 @@ public class UpdateSprite : MonoBehaviour
             case 'H': suitOffset = 26; break;  // Hearts: 26-38
             case 'S': suitOffset = 39; break;  // Spades: 39-51
             default:
-                Debug.LogError($"Unknown suit: {suit}");
+                Debug.LogWarning($"Unknown suit: {suit}");
                 return -1;
         }
 
@@ -85,7 +85,7 @@ public class UpdateSprite : MonoBehaviour
             case "Q": valueIndex = 11; break;
             case "K": valueIndex = 12; break;
             default:
-                Debug.LogError($"Unknown value: {value}");
+                Debug.LogWarning($"Unknown value: {value}");
                 return -1;
         }
 

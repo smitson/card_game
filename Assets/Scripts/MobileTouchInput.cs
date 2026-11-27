@@ -57,7 +57,7 @@ public class MobileTouchInput : MonoBehaviour
     private float lastMatchTime = -999f;
     private Coroutine comboDisplayCoroutine;
 
-    void Start()
+    void Awake()
     {
         solitaire = FindFirstObjectByType<Solitaire>();
         mainCamera = Camera.main;
