@@ -91,7 +91,7 @@ public class Solitaire : MonoBehaviour
         if (cardAreaObj == null)
         {
             cardAreaObj = new GameObject("CardArea");
-            cardAreaObj.transform.position = new Vector3(-4f, 0f, 0f);
+            cardAreaObj.transform.position = Vector3.zero; // cards animate in its local space, so keep it at the origin
         }
         cardArea = cardAreaObj.transform;
         
@@ -370,6 +370,7 @@ public class Solitaire : MonoBehaviour
         allCardsDealt = false;
         isGameOver = false;
         scoreCounter?.SetScoreImmediate(0);
+        CheckRow(0);
 
         deck = GenerateDeck();
         Shuffle(deck);
@@ -417,6 +418,8 @@ public class Solitaire : MonoBehaviour
 
         GameObject nextCard;
 
+        CheckRow(Mathf.Max(0, dealtCards.Count - 1) / cardRow);
+
         foreach (string card in dealtCards)
         {
             nextCard = GameObject.Find(card);
@@ -440,14 +443,12 @@ public class Solitaire : MonoBehaviour
 
             yOffset = cardYLocations[yLoc];
 
-            CheckRow(yLoc);
-
             Vector3 targetPos = new Vector3(xOffset, yOffset, zOffset);
             CardAnimator cardAnim = nextCard.GetComponent<CardAnimator>();
             if (cardAnim != null)
                 cardAnim.AnimateTo(targetPos, count * 0.02f);
             else
-                nextCard.transform.position = targetPos;
+                nextCard.transform.localPosition = targetPos;
 
             count++;
             deckLocation++;
@@ -513,6 +514,8 @@ public class Solitaire : MonoBehaviour
             
             yOffset = cardYLocations[yLoc];
             
+            CheckRow(yLoc);
+
             // Spawn at deck position; CardAnimator will fly it to the grid slot
             Vector3 deckPos = deckButton != null ? deckButton.transform.position : Vector3.zero;
             GameObject newCard = Instantiate(cardPrefab, deckPos, Quaternion.identity, cardArea);
@@ -523,7 +526,7 @@ public class Solitaire : MonoBehaviour
             if (cardAnimator != null)
                 cardAnimator.PlayDealAnimation(new Vector3(xOffset, yOffset, zOffset), cardDealt * 0.05f);
             else
-                newCard.transform.position = new Vector3(xOffset, yOffset, zOffset);
+                newCard.transform.localPosition = new Vector3(xOffset, yOffset, zOffset);
 
             deckLocation++;
             cardDealt++;
@@ -544,15 +547,9 @@ public class Solitaire : MonoBehaviour
 
     public void CheckRow(int yLoc)
     {
-        // Move CardArea vertically to keep new cards in view
-        if (yLoc > 4)
-        {
-            float scrollOffset = -(yLoc - 4) * 3.0f;
-            cardArea.position = new Vector3(cardArea.position.x, scrollOffset, cardArea.position.z);
-        }
-        else
-        {
-            cardArea.position = new Vector3(cardArea.position.x, 0f, cardArea.position.z);
-        }
+        if (cardArea == null) return;
+        // Rows are 3 units apart and 3 rows fit on screen; scroll up so the newest row sits third from top
+        float scrollOffset = Mathf.Max(0, yLoc - 2) * 3.0f;
+        cardArea.position = new Vector3(cardArea.position.x, scrollOffset, cardArea.position.z);
     }
 }

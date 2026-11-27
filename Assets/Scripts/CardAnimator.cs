@@ -44,7 +44,7 @@ public class CardAnimator : MonoBehaviour
     public void PlayDealAnimation(Vector3 finalPosition, float delay = 0f)
     {
         // Start above the grid and faded out
-        transform.position = new Vector3(finalPosition.x, finalPosition.y + 12f, finalPosition.z);
+        transform.localPosition = new Vector3(finalPosition.x, finalPosition.y + 12f, finalPosition.z);
         Color c = spriteRenderer.color;
         spriteRenderer.color = new Color(c.r, c.g, c.b, 0f);
 
@@ -76,7 +76,7 @@ public class CardAnimator : MonoBehaviour
     public void SnapTo(Vector3 position)
     {
         KillActive();
-        transform.position = position;
+        transform.localPosition = position;
     }
 
     // ---- Coroutine implementations ----
@@ -86,7 +86,7 @@ public class CardAnimator : MonoBehaviour
         if (delay > 0f)
             yield return new WaitForSeconds(delay);
 
-        Vector3 startPosition = transform.position;
+        Vector3 startPosition = transform.localPosition;
         Color startColor = new Color(spriteRenderer.color.r, spriteRenderer.color.g, spriteRenderer.color.b, 0f);
         Color endColor = new Color(spriteRenderer.color.r, spriteRenderer.color.g, spriteRenderer.color.b, 1f);
         float elapsed = 0f;
@@ -97,7 +97,7 @@ public class CardAnimator : MonoBehaviour
             float t = Mathf.Clamp01(elapsed / dealDuration);
             float easedT = EaseOutBack(t);
 
-            transform.position = Vector3.Lerp(startPosition, finalPosition, easedT);
+            transform.localPosition = Vector3.Lerp(startPosition, finalPosition, easedT);
             // Fade in over the first 60% of the deal
             float fadeT = Mathf.Clamp01(elapsed / (dealDuration * 0.6f));
             spriteRenderer.color = Color.Lerp(startColor, endColor, fadeT);
@@ -105,7 +105,7 @@ public class CardAnimator : MonoBehaviour
             yield return null;
         }
 
-        transform.position = finalPosition;
+        transform.localPosition = finalPosition;
         spriteRenderer.color = endColor;
         activeCoroutine = null;
     }
@@ -138,7 +138,7 @@ public class CardAnimator : MonoBehaviour
         if (delay > 0f)
             yield return new WaitForSeconds(delay);
 
-        Vector3 startPosition = transform.position;
+        Vector3 startPosition = transform.localPosition;
         float elapsed = 0f;
 
         while (elapsed < repositionDuration)
@@ -146,11 +146,11 @@ public class CardAnimator : MonoBehaviour
             elapsed += Time.deltaTime;
             float t = Mathf.Clamp01(elapsed / repositionDuration);
             float easedT = EaseOutCubic(t);
-            transform.position = Vector3.Lerp(startPosition, targetPosition, easedT);
+            transform.localPosition = Vector3.Lerp(startPosition, targetPosition, easedT);
             yield return null;
         }
 
-        transform.position = targetPosition;
+        transform.localPosition = targetPosition;
         activeCoroutine = null;
     }
 
